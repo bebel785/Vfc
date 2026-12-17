@@ -154,6 +154,8 @@ dialog label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
 
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
 
+<script src="config.js"></script>
+<script src="supa.js"></script>
 <script>
 {
 const CATS=[['veterans','Vétérans'],['u15','U15 - U14'],['u15f','U15 F - U14 F'],['u13','U13 - U12'],['u13f','U13 F - U12 F'],['u11','U10 - U11'],['u9','U8 - U9'],['u7','U6 - U7']];
@@ -352,8 +354,9 @@ show(t0);
 /* ---------- live data ---------- */
 (async()=>{
  db=await window.claude?.use?.('db');
- if(!db){status("Connectez-vous à Claude pour voir et modifier les données de l'équipe.");render();return}
- user=await window.claude.use('user');
+ if(db)user=await window.claude.use('user');
+ else if(window.vfcSupabase){try{({db,user}=await window.vfcSupabase())}catch(e){db=null;status("Connexion à la base de données impossible. Vérifiez la configuration Supabase (config.js) et que la connexion anonyme est activée.");render();return}}
+ if(!db){status("Données de l'équipe indisponibles : ouvrez l'appli depuis Claude, ou configurez Supabase (config.js).");render();return}
  try{S.uid=await user?.id()}catch(e){}
  try{const w=await user?.can('data.write');if(w===false)S.write=false}catch(e){}
  let timer=setTimeout(()=>status("Les données de l'équipe ne répondent pas encore : ce qui s'affiche peut être incomplet."),10000);

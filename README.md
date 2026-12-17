@@ -2,7 +2,26 @@
 
 Application web de gestion des équipes du club (calendrier, présences, effectif, statistiques, messages), avec un sélecteur de catégorie : Vétérans, U15 - U14, U15 F - U14 F, U13 - U12, U13 F - U12 F, U10 - U11, U8 - U9, U6 - U7.
 
-- `index.html` : toute l'application (HTML, CSS et JavaScript).
-- `logo.jpg` : logo du club.
+| Fichier | Rôle |
+| --- | --- |
+| `index.html` | toute l'application |
+| `logo.jpg` | logo du club |
+| `config.js` | adresse et clé publique du projet Supabase |
+| `supa.js` | branchement à la base Supabase |
+| `supabase/1-tables.sql` | création de la table et des règles d'accès |
+| `supabase/2-donnees.sql` | données de départ (calendriers, classements, effectif vétérans) |
 
-Les données partagées (présences, messages, effectifs) utilisent pour l'instant la base de données de l'artefact Claude. En dehors de Claude, la page s'affiche mais il faut brancher une autre base (Supabase, Firebase…) pour partager les données.
+## Mise en route de Supabase
+
+1. Créez un projet gratuit sur https://supabase.com.
+2. **SQL Editor** : collez le contenu de `supabase/1-tables.sql`, cliquez sur **Run**. Recommencez avec `supabase/2-donnees.sql`.
+3. **Authentication › Sign In / Providers** : activez **Allow anonymous sign-ins**.
+4. **Project Settings › API** (ou bouton **Connect**) : copiez la *Project URL* et la clé publique *anon* / *publishable* dans `config.js`. N'y mettez jamais la clé *service_role* ou *secret*.
+
+## Mise en ligne avec GitHub Pages
+
+**Settings › Pages** : *Source* = *Deploy from a branch*, branche `main`, dossier `/ (root)`. L'appli sera à l'adresse `https://<compte>.github.io/<dépôt>/` (dépôt public, ou compte GitHub payant pour un dépôt privé).
+
+## Accès
+
+Chaque téléphone reçoit un compte anonyme : toute personne qui a le lien peut lire et modifier les données des équipes. Le choix « Qui êtes-vous ? » reste privé à chaque appareil.
