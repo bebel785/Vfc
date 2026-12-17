@@ -16,6 +16,31 @@
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const err = e => { const x = new Error(e?.message || 'erreur'); x.code = e?.code === '42501' ? 'invalid_argument' : (e?.code || 'unknown'); return x; };
 
+  const askCode = sb => new Promise(done => {
+    const d = document.createElement('dialog');
+    d.innerHTML = `<form method="dialog">
+      <h2 style="font-size:30px">Code du club</h2>
+      <p class="mute">Pour voir et modifier les données des équipes, saisissez le code du club. Demandez-le à votre éducateur ou au bureau du VFC. Il n'est demandé qu'une fois sur ce téléphone.</p>
+      <label for="vfc-code">Code</label>
+      <input id="vfc-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      <p id="vfc-code-msg" role="alert" style="color:#d6453d;min-height:1.5em;margin:8px 0 0"></p>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px"><button type="submit">Valider</button></div>
+    </form>`;
+    document.body.appendChild(d);
+    const f = d.querySelector('form'), inp = d.querySelector('input'), msg = d.querySelector('#vfc-code-msg'), btn = d.querySelector('button');
+    d.addEventListener('cancel', e => e.preventDefault());
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      btn.disabled = true; msg.textContent = '';
+      const { data, error } = await sb.rpc('join_club', { code: inp.value });
+      btn.disabled = false;
+      if (error) { msg.textContent = /too_many/.test(error.message) ? 'Trop d\u2019essais. Réessayez dans une heure.' : 'Vérification impossible. Réessayez.'; return; }
+      if (!data) { msg.textContent = 'Code incorrect.'; inp.select(); return; }
+      d.close(); d.remove(); done();
+    });
+    d.showModal(); inp.focus();
+  });
+
   let ready = null;
   window.vfcSupabase = () => ready || (ready = (async () => {
     await loadLib();
@@ -27,6 +52,11 @@
       session = r.data.session;
     }
     const uid = session.user.id;
+
+    /* Code du club : demandé une seule fois par appareil. */
+    const member = await sb.rpc('is_member');
+    if (member.error) throw member.error;
+    if (!member.data) await askCode(sb);
 
     /* Un seul canal temps réel ; chaque écouteur recharge ce qui le concerne. */
     const listeners = new Set();
