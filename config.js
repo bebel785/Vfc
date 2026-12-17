@@ -4,6 +4,6 @@
    - url : « Project URL »
    - key : la clé publique « anon » / « publishable » (jamais la clé « service_role » ni « secret »). */
 window.VFC_SUPABASE = {
-  url: 'https://XXX.supabase.co',
+  url: 'https://enanjpqhdfuqtzjnknxr.supabase.co',
   key: 'XXX'
 };
