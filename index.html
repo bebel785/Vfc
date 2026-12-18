@@ -155,6 +155,7 @@ dialog label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
   </section>
 
   <p class="note" id="status">Connexion aux données de l'équipe…</p>
+  <p class="note"><button class="ghost" id="staff" hidden style="min-height:36px">Espace dirigeant</button></p>
 </main>
 
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
@@ -164,7 +165,7 @@ dialog label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
 <script>
 {
 const CATS=[['veterans','Vétérans'],['u15','U15 - U14'],['u15f','U15 F - U14 F'],['u13','U13 - U12'],['u13f','U13 F - U12 F'],['u11','U10 - U11'],['u9','U8 - U9'],['u7','U6 - U7']];
-const S={players:[],events:[],msgs:[],tables:[],me:'',mePids:{},uid:null,write:true,ready:false};
+const S={players:[],events:[],msgs:[],tables:[],me:'',mePids:{},uid:null,write:true,admin:true,staff:false,ready:false};
 let cat=(()=>{const h=location.hash.slice(1);if(CATS.some(c=>c[0]===h))return h;try{const v=localStorage.getItem('vfc-cat');if(CATS.some(c=>c[0]===v))return v}catch(e){}return 'veterans'})();
 const P=x=>`teams/${cat}/${x}`;
 const catName=()=>(CATS.find(c=>c[0]===cat)||CATS[0])[1];
@@ -243,16 +244,16 @@ function home(){
  hero();
  $('lastRes').innerHTML=past().filter(sc).reverse().slice(0,4).map(e=>{const o=outcome(e);return`<div class="row"><span class="res" style="background:${outCol[o]}">${o}</span><div class="grow">${esc(e.title)}<div class="mute">${fmt(e.date,{day:'numeric',month:'short'})}</div></div><span class="score">${esc(e.score)}</span></div>`}).join('')||'<p class="mute">Aucun résultat pour le moment.</p>';
  $('table').innerHTML=S.tables.some(t=>t.rows.length)?'<tr><th>#</th><th>Équipe</th><th class="n">Pts</th></tr>'+S.tables.map(t=>(t.name?`<tr class="cap"><td colspan="3">${esc(t.name)}</td></tr>`:'')+t.rows.map(([n,p],i)=>`<tr${/^(vfc|vernouillet|v\.f\.c)/i.test(n)?' style="font-weight:700;color:var(--red)"':''}><td>${i+1}</td><td>${esc(n)}</td><td class="n">${esc(p)}</td></tr>`).join('')).join(''):'<tr><td class="mute">Pas de classement pour cette catégorie.</td></tr>';
- $('editLeague').hidden=!(S.write&&db);
+ $('editLeague').hidden=!(S.write&&S.admin&&db);
  $('feedMini').innerHTML=S.msgs.slice(0,3).map(m=>`<div class="row"><span class="av" style="background:${col(m.pid||m.id)}">${esc(ini(author(m)))}</span><div class="grow"><b>${esc(author(m))}</b><div class="mute">${esc(m.t)}</div></div></div>`).join('')||'<p class="mute">Aucun message.</p>';
 }
 
 function cal(){
- $('addEv').hidden=!(S.write&&db);
+ $('addEv').hidden=!(S.write&&S.admin&&db);
  $('filters').innerHTML=['Tous','Match','Entraînement','Événement','Passés'].map(f=>`<button aria-pressed="${f===filt}" data-f="${f}">${f}</button>`).join('');
  $('filters').querySelectorAll('button').forEach(b=>b.onclick=()=>{filt=b.dataset.f;cal()});
  const list=filt==='Passés'?past().reverse():upcoming().filter(e=>filt==='Tous'||e.type===filt);
- const tot=Math.max(1,S.players.length),can=S.write&&!!db;
+ const tot=Math.max(1,S.players.length),can=S.write&&!!db,adm=can&&S.admin;
  $('events').innerHTML=list.map(e=>{const c=counts(e),mine=(e.r||{})[S.me],isPast=parse(e.date)<today;return`<div class="ev">
   <div class="date"><b>${parse(e.date).getDate()}</b><span>${fmt(e.date,{month:'short'})}</span></div>
   <div><span class="kind" style="background:${kindCol[e.type]||'#556270'}">${esc(e.type)}</span>
@@ -260,7 +261,7 @@ function cal(){
    <div class="mute">${fmt(e.date,{weekday:'long'})} ${esc(e.time)} · ${esc(e.place)}</div>
    <div class="bar" style="margin-top:8px" title="${c.y} présents, ${c.m} incertains, ${c.n} absents"><i style="width:${c.y/tot*100}%;background:var(--yes)"></i><i style="width:${c.m/tot*100}%;background:var(--maybe)"></i><i style="width:${c.n/tot*100}%;background:var(--no)"></i></div>
    <div class="mute" style="margin-top:4px">${c.y} présents · ${c.m} incertains · ${c.n} absents${mine?` · vous : ${({y:'présent',n:'absent',m:'peut‑être'})[mine]}`:''}</div></div>
-  ${can?`<div class="mini">${isPast?'':`<button class="y ${mine==='y'?'on':''}" data-e="${esc(e.id)}" data-r="y" aria-label="Présent">Oui</button><button class="n ${mine==='n'?'on':''}" data-e="${esc(e.id)}" data-r="n" aria-label="Absent">Non</button>`}<button data-edit="${esc(e.id)}" aria-label="Modifier ${esc(e.title)}">${isPast&&e.type==='Match'&&!e.score?'Score':'Modifier'}</button></div>`:''}
+  ${can?`<div class="mini">${isPast?'':`<button class="y ${mine==='y'?'on':''}" data-e="${esc(e.id)}" data-r="y" aria-label="Présent">Oui</button><button class="n ${mine==='n'?'on':''}" data-e="${esc(e.id)}" data-r="n" aria-label="Absent">Non</button>`}${adm?`<button data-edit="${esc(e.id)}" aria-label="Modifier ${esc(e.title)}">${isPast&&e.type==='Match'&&!e.score?'Score':'Modifier'}</button>`:''}</div>`:''}
  </div>`}).join('')||'<p class="mute">Rien à afficher.</p>';
  $('events').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>setR(b.dataset.e,b.dataset.r));
  $('events').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>evForm(S.events.find(e=>e.id===b.dataset.edit)));
@@ -268,8 +269,8 @@ function cal(){
 
 const POS=['Gardien','Défenseur','Milieu','Ailier','Attaquant','À définir'];
 function roster(){
- $('addPl').hidden=!(S.write&&db);
- const q=$('search').value.toLowerCase(),can=S.write&&!!db;
+ $('addPl').hidden=!(S.write&&S.admin&&db);
+ const q=$('search').value.toLowerCase(),can=S.write&&S.admin&&!!db;
  $('roster').innerHTML=POS.map(pos=>{const ps=S.players.filter(p=>p.pos===pos&&String(p.name).toLowerCase().includes(q)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));if(!ps.length)return'';return`<div class="card"><h3>${pos==='À définir'?'Poste à définir':pos+'s'}</h3>${ps.map(p=>`<div class="row"><span class="av" style="background:${col(p.id)}">${esc(p.num||ini(p.name))}</span><div class="grow">${esc(p.name)}${p.id===S.me?' <span class="mute">(vous)</span>':''}<div class="mute">${+p.goals||0} but(s)</div></div>${can?`<button class="ghost" data-g="${esc(p.id)}" aria-label="Ajouter un but à ${esc(p.name)}">+ But</button><button class="ghost" data-p="${esc(p.id)}" aria-label="Modifier ${esc(p.name)}">✎</button>`:''}</div>`).join('')}</div>`}).join('')||'<p class="mute">Aucun joueur.</p>';
  $('roster').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>addGoal(b.dataset.g));
  $('roster').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>plForm(pl(b.dataset.p)));
@@ -288,12 +289,29 @@ function stats(){
 const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'à l\'instant':m<60?`il y a ${m} min`:m<1440?`il y a ${Math.round(m/60)} h`:new Date(t).toLocaleDateString('fr-FR')};
 function msgs(){
  $('postForm').hidden=!(S.write&&db);
- $('feed').innerHTML=S.msgs.map(m=>`<div class="msg"><span class="av" style="background:${col(m.pid||m.id)}">${esc(ini(author(m)))}</span><div class="grow"><b>${esc(author(m))}</b> <span class="mute">${ago(+m.at)}</span><p>${esc(m.t)}</p></div>${S.uid&&m.uid===S.uid?`<button class="ghost" data-del="${esc(m.id)}" aria-label="Supprimer mon message" style="min-height:36px">Supprimer</button>`:''}</div>`).join('')||'<p class="mute">Aucun message pour le moment.</p>';
+ $('feed').innerHTML=S.msgs.map(m=>`<div class="msg"><span class="av" style="background:${col(m.pid||m.id)}">${esc(ini(author(m)))}</span><div class="grow"><b>${esc(author(m))}</b> <span class="mute">${ago(+m.at)}</span><p>${esc(m.t)}</p></div>${(S.uid&&m.uid===S.uid)||(S.admin&&S.write&&db)?`<button class="ghost" data-del="${esc(m.id)}" aria-label="Supprimer le message" style="min-height:36px">Supprimer</button>`:''}</div>`).join('')||'<p class="mute">Aucun message pour le moment.</p>';
  $('feed').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{try{await db.doc(P('msgs/'+b.dataset.del)).delete()}catch(x){fail(x)}});
 }
 
 function who(){const p=pl(S.me);$('who').hidden=!S.ready||!S.players.length;$('who').textContent=p?`Vous : ${p.name}`:'Qui êtes-vous ?'}
-function render(){home();cal();roster();stats();msgs();who()}
+function render(){home();cal();roster();stats();msgs();who();if(S.staff)$('staff').textContent=S.admin?'Espace dirigeant (vous êtes dirigeant)':'Espace dirigeant'}
+async function staffPanel(){
+ if(!S.admin){
+  openForm(`<h2 style="font-size:30px">Espace dirigeant</h2><p class="mute">Seuls les dirigeants peuvent modifier le calendrier, les scores, l'effectif et les classements. Saisissez le code dirigeant (différent du code du club) pour obtenir ces droits sur cet appareil.</p>
+  <label for="f-an">Votre nom</label><input id="f-an" name="label" maxlength="60" required autocomplete="name">
+  <label for="f-ac">Code dirigeant</label><input id="f-ac" name="code" required autocomplete="off" autocapitalize="characters" spellcheck="false">`,async f=>{
+   try{const ok=await user.becomeAdmin(f.get('code'),f.get('label').trim());
+    if(ok){S.admin=true;status("Vous êtes dirigeant sur cet appareil : vous pouvez modifier les données des équipes.");render()}
+    else status("Code dirigeant incorrect.")}
+   catch(x){status(/too_many/.test(x.message)?"Trop d'essais. Réessayez dans une heure.":"Vérification impossible. Réessayez.")}
+  });return}
+ let list=[];try{list=await user.listAdmins()}catch(x){status("Liste des dirigeants indisponible.");return}
+ openForm(`<h2 style="font-size:30px">Dirigeants</h2><p class="mute">Appareils qui peuvent modifier les données. Cochez ceux à retirer (pour vous retirer vous-même, cochez « vous »).</p>
+ ${list.map(a=>`<label style="display:flex;gap:10px;align-items:center;color:var(--ink)"><input type="checkbox" name="rm" value="${esc(a.uid)}" style="width:auto;min-height:0"> ${esc(a.label||'Sans nom')}${a.me?' <span class="mute">(vous)</span>':''} <span class="mute">· depuis le ${new Date(a.added_at).toLocaleDateString('fr-FR')}</span></label>`).join('')}`,async f=>{
+  const rm=f.getAll('rm');if(!rm.length)return;
+  try{for(const u of rm)await user.removeAdmin(u);if(rm.includes(S.uid)){S.admin=false;render()}status(rm.length+" appareil(s) retiré(s) des dirigeants.")}catch(x){status("Le retrait a échoué. Réessayez.")}
+ });
+}
 
 /* ---------- forms ---------- */
 const dlg=$('dlg'),df=$('dlgForm');
@@ -364,6 +382,7 @@ show(t0);
  if(!db){status("Données de l'équipe indisponibles : ouvrez l'appli depuis Claude, ou configurez Supabase (config.js).");render();return}
  try{S.uid=await user?.id()}catch(e){}
  try{const w=await user?.can('data.write');if(w===false)S.write=false}catch(e){}
+ if(user?.becomeAdmin){S.staff=true;try{S.admin=await user.can('admin')===true}catch(e){S.admin=false}$('staff').hidden=false;$('staff').onclick=staffPanel}
  let timer=setTimeout(()=>status("Les données de l'équipe ne répondent pas encore : ce qui s'affiche peut être incomplet."),10000);
  const err=e=>{clearTimeout(timer);status("Connexion aux données de l'équipe perdue. Rechargez la page plus tard.")};
  const list=s=>s.docs.map(d=>({...d.data(),id:d.id}));

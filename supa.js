@@ -80,7 +80,18 @@
       id: last(path), path,
       async get() { const { data, error } = await sb.from('docs').select('data').eq('path', path).maybeSingle(); if (error) throw err(error); return docSnap(path, data); },
       async set(d) { const { error } = await sb.from('docs').upsert({ path, coll: parent(path), id: last(path), data: d, updated_at: new Date().toISOString() }); if (error) throw err(error); },
-      async update(d) { const { error } = await sb.rpc('doc_update', { p: path, patch: d }); if (error) throw err(error); },
+      async update(d) {
+        /* Réponse à une convocation : passe par set_rsvp, permis à tous les membres. */
+        const keys = Object.keys(d || {});
+        if (/\/events\/[^/]+$/.test(path) && keys.length === 1 && keys[0] === 'r' && d.r && typeof d.r === 'object') {
+          for (const [pid, v] of Object.entries(d.r)) {
+            const { error } = await sb.rpc('set_rsvp', { p: path, pid, v: v || '' });
+            if (error) throw err(error);
+          }
+          return;
+        }
+        const { error } = await sb.rpc('doc_update', { p: path, patch: d }); if (error) throw err(error);
+      },
       async delete() { const { error } = await sb.from('docs').delete().eq('path', path); if (error) throw err(error); },
       onSnapshot(cb, onErr) {
         return listen(p => p === path, async () => {
@@ -119,7 +130,15 @@
     };
 
     const db = { doc, collection: p => makeColl(p, null, null) };
-    const user = { id: async () => uid, can: async () => true };
+    const isAdmin = async () => { const r = await sb.rpc('is_admin'); return !r.error && r.data === true; };
+    const user = {
+      id: async () => uid,
+      can: async k => k === 'admin' ? isAdmin() : true,
+      /* Espace dirigeant */
+      becomeAdmin: async (code, label) => { const r = await sb.rpc('become_admin', { code, label }); if (r.error) throw err(r.error); return r.data === true; },
+      listAdmins: async () => { const r = await sb.rpc('list_admins'); if (r.error) throw err(r.error); return r.data || []; },
+      removeAdmin: async target => { const r = await sb.rpc('remove_admin', { target }); if (r.error) throw err(r.error); }
+    };
     return { db, user };
   })());
 })();
