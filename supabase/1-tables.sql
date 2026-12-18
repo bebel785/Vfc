@@ -106,6 +106,10 @@ revoke all on public.docs from anon;
 grant select, insert, update, delete on public.docs to authenticated;
 grant execute on function public.doc_update(text, jsonb) to authenticated;
 
+-- Tâche de mise à jour automatique (clé service_role).
+grant select, insert, update, delete on public.docs to service_role;
+grant execute on function public.doc_update(text, jsonb) to service_role;
+
 -- Mises à jour en direct.
 do $$ begin
   alter publication supabase_realtime add table public.docs;
