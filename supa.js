@@ -20,7 +20,7 @@
     const d = document.createElement('dialog');
     d.innerHTML = `<form method="dialog">
       <h2 style="font-size:30px">Code du club</h2>
-      <p class="mute">Pour voir et modifier les données des équipes, saisissez le code du club. Demandez-le à votre éducateur ou au bureau du VFC. Il n'est demandé qu'une fois sur ce téléphone.</p>
+      <p class="mute">C'est le même code pour tous les membres du club : demandez-le à votre éducateur ou au bureau du VFC. Il n'est demandé qu'une fois par appareil. Ensuite, vous choisirez votre nom de joueur.</p>
       <label for="vfc-code">Code</label>
       <input id="vfc-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
       <p id="vfc-code-msg" role="alert" style="color:#d6453d;min-height:1.5em;margin:8px 0 0"></p>
