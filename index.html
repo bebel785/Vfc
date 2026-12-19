@@ -135,6 +135,7 @@ dialog label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
 
   <section id="effectif" hidden>
     <div class="toolbar"><h2>Effectif</h2><button class="btn" id="addPl">Ajouter un joueur</button></div>
+    <div class="card" style="margin-bottom:14px"><h3 style="display:flex;justify-content:space-between;align-items:center">Encadrement <button class="ghost" id="addSt" style="min-height:36px;font-family:Barlow;font-size:14px" hidden>Ajouter</button></h3><div id="encList"></div></div>
     <input id="search" placeholder="Rechercher un joueur…" style="margin-bottom:14px">
     <div class="grid" id="roster" style="margin-top:0"></div>
   </section>
@@ -165,7 +166,7 @@ dialog label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
 <script>
 {
 const CATS=[['veterans','Vétérans'],['u15','U15 - U14'],['u15f','U15 F - U14 F'],['u13','U13 - U12'],['u13f','U13 F - U12 F'],['u11','U10 - U11'],['u9','U8 - U9'],['u7','U6 - U7']];
-const S={players:[],events:[],msgs:[],tables:[],me:'',mePids:{},uid:null,write:true,admin:true,staff:false,ready:false};
+const S={players:[],enc:[],clubStaff:[],events:[],msgs:[],tables:[],me:'',mePids:{},uid:null,write:true,admin:true,staff:false,ready:false};
 let cat=(()=>{const h=location.hash.slice(1);if(CATS.some(c=>c[0]===h))return h;try{const v=localStorage.getItem('vfc-cat');if(CATS.some(c=>c[0]===v))return v}catch(e){}return 'veterans'})();
 const P=x=>`teams/${cat}/${x}`;
 const catName=()=>(CATS.find(c=>c[0]===cat)||CATS[0])[1];
@@ -268,8 +269,12 @@ function cal(){
 }
 
 const POS=['Gardien','Défenseur','Milieu','Ailier','Attaquant','À définir'];
+const ROLES=['Éducateur','Éducatrice','Entraîneur','Dirigeant','Dirigeante','Responsable de catégorie'];
 function roster(){
- $('addPl').hidden=!(S.write&&S.admin&&db);
+ $('addPl').hidden=$('addSt').hidden=!(S.write&&S.admin&&db);
+ const ca=S.write&&S.admin&&!!db;
+ $('encList').innerHTML=S.enc.slice().sort((a,b)=>ROLES.indexOf(a.role)-ROLES.indexOf(b.role)||String(a.name).localeCompare(String(b.name))).map(p=>`<div class="row"><span class="av" style="background:var(--ink)">${esc(ini(p.name))}</span><div class="grow">${esc(p.name)}<div class="mute">${esc(p.role||'')}</div></div>${ca?`<button class="ghost" data-st="${esc(p.id)}" aria-label="Modifier ${esc(p.name)}">✎</button>`:''}</div>`).join('')||`<p class="mute">Aucun encadrant pour cette catégorie${ca?' : touchez « Ajouter ».':'.'}</p>`;
+ $('encList').querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>stForm(S.enc.find(p=>p.id===b.dataset.st)));
  const q=$('search').value.toLowerCase(),can=S.write&&S.admin&&!!db;
  $('roster').innerHTML=POS.map(pos=>{const ps=S.players.filter(p=>p.pos===pos&&String(p.name).toLowerCase().includes(q)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));if(!ps.length)return'';return`<div class="card"><h3>${pos==='À définir'?'Poste à définir':pos+'s'}</h3>${ps.map(p=>`<div class="row"><span class="av" style="background:${col(p.id)}">${esc(p.num||ini(p.name))}</span><div class="grow">${esc(p.name)}${p.id===S.me?' <span class="mute">(vous)</span>':''}<div class="mute">${+p.goals||0} but(s)</div></div>${can?`<button class="ghost" data-g="${esc(p.id)}" aria-label="Ajouter un but à ${esc(p.name)}">+ But</button><button class="ghost" data-p="${esc(p.id)}" aria-label="Modifier ${esc(p.name)}">✎</button>`:''}</div>`).join('')}</div>`}).join('')||'<p class="mute">Aucun joueur.</p>';
  $('roster').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>addGoal(b.dataset.g));
@@ -336,6 +341,16 @@ function evForm(e){
   try{if(n)await db.collection(P('events')).add({...d,r:{}});else await db.doc(P('events/'+e.id)).update(d)}catch(x){fail(x)}
  },n?null:async()=>{try{await db.doc(P('events/'+e.id)).delete()}catch(x){fail(x)}});
 }
+function stForm(p){
+ const n=!p;p=p||{name:'',role:'Éducateur'};
+ const known=S.clubStaff.filter(x=>!S.enc.some(e=>e.name===x));
+ openForm(`<h2 style="font-size:30px">${n?'Ajouter un encadrant':'Modifier l\'encadrant'}</h2>
+ <label for="f-sn">Nom</label><input id="f-sn" name="name" required list="f-snl" autocomplete="off" value="${esc(p.name)}"><datalist id="f-snl">${known.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+ <label for="f-sr">Fonction</label><select id="f-sr" name="role">${opt(ROLES,p.role)}</select>`,async f=>{
+  const d={name:f.get('name').trim(),role:f.get('role')};
+  try{if(n)await db.collection(P('staff')).add(d);else await db.doc(P('staff/'+p.id)).update(d)}catch(x){fail(x)}
+ },n?null:async()=>{try{await db.doc(P('staff/'+p.id)).delete()}catch(x){fail(x)}});
+}
 function plForm(p){
  const n=!p;p=p||{name:'',pos:'À définir',num:'',goals:0};
  openForm(`<h2 style="font-size:30px">${n?'Ajouter un joueur':'Modifier le joueur'}</h2>
@@ -360,7 +375,7 @@ subLine();
 $('catSel').onchange=()=>setCat($('catSel').value);
 addEventListener('hashchange',()=>setCat(location.hash.slice(1)));
 $('addEv').onclick=()=>evForm(null);
-$('addPl').onclick=()=>plForm(null);
+$('addPl').onclick=()=>plForm(null);$('addSt').onclick=()=>stForm(null);
 $('who').onclick=pickMe;
 $('editLeague').onclick=()=>openForm(`<h2 style="font-size:30px">Classement</h2><label for="f-lg">Une équipe par ligne : nom ; points, dans l'ordre. Une ligne qui commence par # donne le nom d'une poule.</label><textarea id="f-lg" name="lg" rows="10">${esc(S.tables.map(t=>(t.name?'# '+t.name+'\n':'')+t.rows.map(r=>r.join(' ; ')).join('\n')).join('\n'))}</textarea>`,async f=>{
  const tables=[];let cur=null;
@@ -388,12 +403,14 @@ show(t0);
  const list=s=>s.docs.map(d=>({...d.data(),id:d.id}));
  let subs=[],got=new Set();
  const done=(k,snap)=>{if(!snap.metadata.fromCache)got.add(k);if(got.size>=4){clearTimeout(timer);S.ready=true;status(S.write?"Données partagées avec les membres du club, mises à jour en direct.":"Lecture seule : demandez à l'organisateur un accès « Contributeur » pour répondre aux convocations.")}render()};
- sub=()=>{subs.forEach(u=>u());got=new Set();S.ready=false;S.players=[];S.events=[];S.msgs=[];S.tables=[];render();
+ sub=()=>{subs.forEach(u=>u());got=new Set();S.ready=false;S.players=[];S.enc=[];S.events=[];S.msgs=[];S.tables=[];render();
   subs=[db.collection(P('players')).onSnapshot(s=>{S.players=list(s);done('p',s)},err),
+  db.collection(P('staff')).onSnapshot(s=>{S.enc=list(s);render()},()=>{}),
   db.collection(P('events')).onSnapshot(s=>{S.events=list(s);done('e',s)},err),
   db.collection(P('msgs')).orderBy('at','desc').limit(200).onSnapshot(s=>{S.msgs=list(s);done('m',s)},err),
   db.doc(P('meta/league')).onSnapshot(s=>{const d=s.exists?s.data():{};S.tables=(d.tables||(d.rows?[{name:'',rows:d.rows}]:[])).map(t=>({name:t.name||'',rows:(t.rows||[]).map(r=>[r.t,r.p])}));done('l',s)},err)]};
  sub();
+ db.doc('teams/club/meta/dirigeants').onSnapshot(s=>{S.clubStaff=(s.exists?s.data().names:null)||[]},()=>{});
  if(S.uid)db.doc(`data/users/${S.uid}/me`).onSnapshot(s=>{const d=s.exists?s.data():{};S.mePids={...(d.pids||{})};if(d.pid&&!S.mePids.veterans)S.mePids.veterans=d.pid;S.me=S.mePids[cat]||'';render()},()=>{});
 })();
 }
